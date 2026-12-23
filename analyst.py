@@ -1,0 +1,109 @@
+"""Usage: python analyst.py sales.csv "Average order value by city, highest first" """
+import csv
+import statistics
+import sys
+from collections import defaultdict
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel
+
+from llm import ask_json, run_cli
+
+
+class Filter(BaseModel):
+    column: str
+    test: Literal["equals", "not_equals", "contains", "greater", "less"]
+    value: str
+
+
+class Plan(BaseModel):
+    filters: list[Filter] = []
+    group_by: str | None = None
+    calculate: Literal["count", "sum", "average", "median", "min", "max"]
+    column: str | None = None
+    order: Literal["highest", "lowest", "none"] = "none"
+    limit: int | None = None
+
+
+def number(text: str) -> float | None:
+    try:
+        value = float(text.replace(",", "").strip())
+        return value if value == value and abs(value) != float("inf") else None
+    except ValueError:
+        return None
+
+
+def load(path) -> list[dict]:
+    with open(path, newline="", encoding="utf-8-sig") as f:
+        rows = [{k: (v or "").strip() for k, v in row.items() if k} for row in csv.DictReader(f)]
+    if not rows:
+        raise ValueError("That file has no rows.")
+    return rows
+
+
+def passes(row: dict, f: Filter) -> bool:
+    cell, value = row[f.column], f.value
+    if f.test in ("greater", "less"):
+        a, b = number(cell), number(value)
+        if b is None:
+            a, b = cell or None, value  # compares dates written as 2026-01-31
+        return a is not None and (a > b if f.test == "greater" else a < b)
+    a, b = cell.lower(), value.lower()
+    return {"equals": a == b, "not_equals": a != b, "contains": b in a}[f.test]
+
+
+def run(plan: Plan, rows: list[dict]) -> tuple[list[tuple[str, float]], int]:
+    """Carry out the plan. Returns the results and how many cells were skipped for not being numbers."""
+    columns = set(rows[0])
+    for name in [f.column for f in plan.filters] + [plan.group_by, plan.column]:
+        if name is not None and name not in columns:
+            raise ValueError(f"There is no column called '{name}'. Columns: {', '.join(rows[0])}")
+    if plan.calculate != "count" and plan.column is None:
+        raise ValueError("The plan does not say which column to calculate.")
+    groups, skipped = defaultdict(list), 0
+    for row in rows:
+        if not all(passes(row, f) for f in plan.filters):
+            continue
+        key = row[plan.group_by] or "(empty)" if plan.group_by else "all rows"
+        value = 1 if plan.calculate == "count" else number(row[plan.column])
+        if value is None:
+            skipped += 1
+        else:
+            groups[key].append(value)
+    how = {"count": len, "sum": sum, "average": statistics.fmean, "median": statistics.median, "min": min, "max": max}
+    results = [(k, how[plan.calculate](v)) for k, v in groups.items()]
+    if plan.order != "none":
+        results.sort(key=lambda r: r[1], reverse=plan.order == "highest")
+    return results[:plan.limit] if plan.limit and plan.limit > 0 else results, skipped
+
+
+def make_plan(question: str, rows: list[dict]) -> Plan:
+    example = lambda column: next((r[column] for r in rows if r[column]), "(empty)")
+    examples = "\n".join(f"{c}: {example(c)}" for c in rows[0])
+    return ask_json("Turn the question into a plan. Use the column names exactly as written.\n"
+                    "Columns, each with an example value:\n" + examples, question, Plan)
+
+
+def describe(plan: Plan) -> str:
+    text = plan.calculate + (f" of {plan.column}" if plan.column else " of rows")
+    text += f", for each {plan.group_by}" if plan.group_by else ""
+    text += "".join(f", where {f.column} {f.test.replace('_', ' ')} {f.value}" for f in plan.filters)
+    return text + (f", {plan.order} first" if plan.order != "none" else "")
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    rows = load(Path(sys.argv[1]))
+    plan = make_plan(sys.argv[2], rows)
+    results, skipped = run(plan, rows)
+    print(f"Calculated: {describe(plan)}\n")
+    for name, value in results or [("no matching rows", 0)]:
+        print(f"{name}: {value:,.2f}".removesuffix(".00"))
+    if skipped:
+        print(f"\n{skipped} cell(s) were skipped because they are not numbers.")
+
+
+if __name__ == "__main__":
+    run_cli(main)

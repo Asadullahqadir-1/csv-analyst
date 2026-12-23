@@ -1,0 +1,34 @@
+# CSV Analyst
+
+Ask a spreadsheet questions in plain English. The AI plans the steps and code does the maths.
+
+Runs on your own computer with a free local model. No API key, no paid service.
+
+## Set up
+
+Install [Ollama](https://ollama.com) and Python 3.11 or newer, then:
+
+```
+ollama create local-ai -f Modelfile
+pip install -r requirements.txt
+```
+
+## Use it
+
+```
+python analyst.py sales.csv "Average amount by city, highest first"
+```
+
+## How it works
+
+1. The model sees column names with one example value each, not the whole file.
+2. It returns a plan: filters, grouping, calculation and order.
+3. Code checks the plan and does the maths, so the model never does arithmetic.
+4. The plan is shown with the answer, so you can see what was calculated.
+
+## Limits
+
+- One calculation per question. It cannot join files or draw charts.
+- Dates compare correctly only when written like `2026-01-31`.
+- The automated tests (`pytest`) use a stand-in for the model. Answer quality with a real model
+  has not been measured.
