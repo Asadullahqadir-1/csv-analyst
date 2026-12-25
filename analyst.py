@@ -1,4 +1,4 @@
-"""Usage: python analyst.py sales.csv "Average order value by city, highest first" """
+"""Usage: python analyst.py sales.csv "Average order value by city, highest first" [--save result.csv]"""
 import csv
 import statistics
 import sys
@@ -92,17 +92,34 @@ def describe(plan: Plan) -> str:
     return text + (f", {plan.order} first" if plan.order != "none" else "")
 
 
+def save(path: Path, plan: Plan, results: list[tuple[str, float]]) -> None:
+    """Write the results as a new CSV file. Never replaces a file, so the original data is safe."""
+    value_title = plan.calculate + (f" of {plan.column}" if plan.column else "")
+    # utf-8-sig lets Excel show accented letters correctly
+    with path.open("x", newline="", encoding="utf-8-sig") as file:
+        writer = csv.writer(file)
+        writer.writerow([plan.group_by or "group", value_title])
+        writer.writerows(results)
+
+
 def main():
-    if len(sys.argv) != 3:
+    args = sys.argv[1:]
+    if len(args) not in (2, 4) or (len(args) == 4 and args[2] != "--save"):
         sys.exit(__doc__)
-    rows = load(Path(sys.argv[1]))
-    plan = make_plan(sys.argv[2], rows)
+    output = Path(args[3]) if len(args) == 4 else None
+    if output and output.exists():
+        sys.exit(f"{output} already exists. Choose another name.")
+    rows = load(Path(args[0]))
+    plan = make_plan(args[1], rows)
     results, skipped = run(plan, rows)
     print(f"Calculated: {describe(plan)}\n")
     for name, value in results or [("no matching rows", 0)]:
         print(f"{name}: {value:,.2f}".removesuffix(".00"))
     if skipped:
         print(f"\n{skipped} cell(s) were skipped because they are not numbers.")
+    if output:
+        save(output, plan, results)
+        print(f"\nSaved to {output}")
 
 
 if __name__ == "__main__":

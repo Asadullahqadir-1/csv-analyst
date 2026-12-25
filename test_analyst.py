@@ -1,3 +1,6 @@
+import csv
+import sys
+
 import pytest
 
 import analyst
@@ -37,3 +40,20 @@ def test_model_sees_columns_with_examples(rows, monkeypatch):
     monkeypatch.setattr(analyst, "ask_json", lambda system, *a: seen.append(system) or Plan(calculate="count"))
     make_plan("How many?", rows)
     assert "city: Lahore" in seen[0] and "Karachi" not in seen[0]
+
+
+def test_result_can_be_saved_but_never_replaces_a_file(tmp_path, monkeypatch, capsys):
+    data, output = tmp_path / "data.csv", tmp_path / "result.csv"
+    data.write_text("city,amount\nLahore,10\n\"Köln, West\",30\n", encoding="utf-8")
+    plan = Plan(filters=[], group_by="city", calculate="sum", column="amount", order="highest", limit=None)
+    monkeypatch.setattr(analyst, "ask_json", lambda *a, **k: plan)
+    monkeypatch.setattr(sys, "argv", ["analyst.py", str(data), "Total by city", "--save", str(output)])
+    analyst.main()
+    with output.open(encoding="utf-8-sig", newline="") as file:
+        assert list(csv.reader(file)) == [["city", "sum of amount"], ["Köln, West", "30.0"], ["Lahore", "10.0"]]
+
+    before = data.read_text(encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["analyst.py", str(data), "Total by city", "--save", str(data)])
+    with pytest.raises(SystemExit, match="already exists"):
+        analyst.main()
+    assert data.read_text(encoding="utf-8") == before
