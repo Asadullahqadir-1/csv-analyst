@@ -1,5 +1,6 @@
 """Usage: python analyst.py sales.csv "Average order value by city, highest first" [--save result.csv]"""
 import csv
+import re
 import statistics
 import sys
 from collections import defaultdict
@@ -26,12 +27,23 @@ class Plan(BaseModel):
     limit: int | None = None
 
 
+MONEY = r"(?:Rs\.?|PKR|USD|EUR|GBP|[$€£₹])"
+
+
 def number(text: str) -> float | None:
+    """Read numbers the way people write them: 1,200 or $1,200.50 or Rs 500 or 25% or (300) for minus 300."""
+    text = text.strip()
+    minus = text.startswith("(") and text.endswith(")")
+    if minus:
+        text = text[1:-1]
+    text = re.sub(rf"^([+-]?)\s*{MONEY}\s*|\s*(?:{MONEY}|%)$", r"\1", text, flags=re.IGNORECASE)
     try:
-        value = float(text.replace(",", "").strip())
-        return value if value == value and abs(value) != float("inf") else None
+        value = float(text.replace(",", ""))
     except ValueError:
         return None
+    if value != value or abs(value) == float("inf"):
+        return None
+    return -value if minus else value
 
 
 def load(path) -> list[dict]:

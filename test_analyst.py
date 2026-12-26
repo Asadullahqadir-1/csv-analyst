@@ -4,7 +4,7 @@ import sys
 import pytest
 
 import analyst
-from analyst import Filter, Plan, load, make_plan, run
+from analyst import Filter, Plan, load, make_plan, number, run
 
 CSV = "\ufeffcity,amount,day\nLahore,\"1,000\",2026-01-05\nKarachi,500,2026-01-20\nLahore,2000,2026-02-01\nKarachi,n/a,2026-02-03\n"
 
@@ -57,3 +57,11 @@ def test_result_can_be_saved_but_never_replaces_a_file(tmp_path, monkeypatch, ca
     with pytest.raises(SystemExit, match="already exists"):
         analyst.main()
     assert data.read_text(encoding="utf-8") == before
+
+
+@pytest.mark.parametrize("text, value", [
+    ("1,200", 1200), ("$1,200.50", 1200.5), ("Rs. 500", 500), ("Rs 500", 500), ("500 PKR", 500), ("-$5", -5), ("€ -5", -5),
+    ("25%", 25), ("(300)", -300), ("($300)", -300), ("1e3", 1000),
+    ("", None), ("n/a", None), ("nan", None), ("inf", None), ("Rs", None), ("12 boxes", None), ("2026-01-05", None)])
+def test_reads_numbers_the_way_people_write_them(text, value):
+    assert number(text) == value
