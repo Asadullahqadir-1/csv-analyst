@@ -21,6 +21,7 @@ class Filter(BaseModel):
 class Plan(BaseModel):
     filters: list[Filter] = []
     group_by: str | None = None
+    period: Literal["day", "month", "year"] = "day"  # shortens dates when grouping by a date column
     calculate: Literal["count", "sum", "average", "median", "min", "max"]
     column: str | None = None
     order: Literal["highest", "lowest", "none"] = "none"
@@ -91,6 +92,8 @@ def run(plan: Plan, rows: list[dict]) -> tuple[list[tuple[str, float]], int]:
         if not all(passes(row, f) for f in plan.filters):
             continue
         key = row[plan.group_by] or "(empty)" if plan.group_by else "all rows"
+        if plan.group_by and plan.period != "day" and re.match(r"\d{4}-\d{2}-\d{2}(?!\d)", key):
+            key = key[:7] if plan.period == "month" else key[:4]
         value = 1 if plan.calculate == "count" else number(row[plan.column])
         if value is None:
             skipped += 1
@@ -107,13 +110,15 @@ def make_plan(question: str, rows: list[dict]) -> Plan:
     example = lambda column: next((r[column] for r in rows if r[column]), "(empty)")
     examples = "\n".join(f"{c}: {example(c)}" for c in rows[0])
     return ask_json("Turn the question into a plan. Use the column names exactly as written. "
-                    "'More than 5' is greater, and '5 or more' is at_least.\n"
+                    "'More than 5' is greater, and '5 or more' is at_least. "
+                    "For 'by month' or 'each year', group by the date column and set period.\n"
                     "Columns, each with an example value:\n" + examples, question, Plan)
 
 
 def describe(plan: Plan) -> str:
     text = plan.calculate + (f" of {plan.column}" if plan.column else " of rows")
     text += f", for each {plan.group_by}" if plan.group_by else ""
+    text += f" (by {plan.period})" if plan.group_by and plan.period != "day" else ""
     text += "".join(f", where {f.column} {f.test.replace('_', ' ')} {f.value}" for f in plan.filters)
     return text + (f", {plan.order} first" if plan.order != "none" else "")
 
