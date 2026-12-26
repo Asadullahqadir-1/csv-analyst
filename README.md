@@ -16,11 +16,19 @@ pip install -r requirements.txt
 ## Use it
 
 ```
+python analyst.py example/sales.csv "Total amount by city, highest first" --bars
 python analyst.py sales.csv --columns
 python analyst.py sales.csv "Average amount by city, highest first"
 ```
 
-Add `--bars` to see the result as a small bar chart.
+Add `--bars` to see the result as a small bar chart. The right answer for the example is:
+
+```
+Lahore     ██████████████████████████████ 52,630
+Karachi    ██████████████████████████ 45,470
+Multan     █████████████████████ 35,980
+Islamabad  ███████████████████ 33,490
+```
 
 Add `--save result.csv` to keep the result as a new CSV file. It never replaces an existing file.
 

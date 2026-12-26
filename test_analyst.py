@@ -110,3 +110,8 @@ def test_bars_are_in_proportion():
     assert analyst.bars([("Lahore", 200), ("Swat", 100.5), ("Loss", -5)], width=4) == [
         "Lahore  ████ 200", "Swat    ██ 100.50", "Loss     -5"]
     assert analyst.bars([("a", 0)]) == ["a   0"] and analyst.bars([]) == []
+
+
+def test_the_example_gives_the_answer_shown_in_the_readme():
+    rows = load(analyst.Path(analyst.__file__).with_name("example") / "sales.csv")
+    assert run(Plan(calculate="sum", column="amount", group_by="city", order="highest"), rows)[0] == [('Lahore', 52630.0), ('Karachi', 45470.0), ('Multan', 35980.0), ('Islamabad', 33490.0)]
