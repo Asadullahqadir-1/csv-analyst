@@ -20,6 +20,8 @@ python analyst.py sales.csv --columns
 python analyst.py sales.csv "Average amount by city, highest first"
 ```
 
+Add `--bars` to see the result as a small bar chart.
+
 Add `--save result.csv` to keep the result as a new CSV file. It never replaces an existing file.
 
 Questions such as "total amount by month" work when dates are written like `2026-01-31`.

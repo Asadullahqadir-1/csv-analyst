@@ -1,4 +1,4 @@
-"""Usage: python analyst.py sales.csv "Average order value by city, highest first" [--save result.csv]
+"""Usage: python analyst.py sales.csv "Average order value by city, highest first" [--save result.csv] [--bars]
        python analyst.py sales.csv --columns       lists the columns and what is in them"""
 import csv
 import re
@@ -149,8 +149,18 @@ def columns(rows: list[dict]) -> list[str]:
     return lines
 
 
+def bars(results: list[tuple[str, float]], width: int = 30) -> list[str]:
+    """A small bar chart in plain text. Negative values get no bar, because their size would mislead."""
+    longest = max((len(name) for name, _ in results), default=0)
+    highest = max((value for _, value in results), default=0)
+    return [f"{name:<{longest}}  {'█' * round(width * value / highest) if value > 0 else ''} {value:,.2f}".removesuffix(".00")
+            for name, value in results]
+
+
 def main():
     args = sys.argv[1:]
+    chart = "--bars" in args
+    args = [a for a in args if a != "--bars"]
     if len(args) == 2 and args[1] == "--columns":
         print("\n".join(columns(load(Path(args[0])))))
         return
@@ -163,8 +173,11 @@ def main():
     plan = make_plan(args[1], rows)
     results, skipped = run(plan, rows)
     print(f"Calculated: {describe(plan)}\n")
-    for name, value in results or [("no matching rows", 0)]:
-        print(f"{name}: {value:,.2f}".removesuffix(".00"))
+    if chart and results:
+        print("\n".join(bars(results)))
+    else:
+        for name, value in results or [("no matching rows", 0)]:
+            print(f"{name}: {value:,.2f}".removesuffix(".00"))
     if skipped:
         print(f"\n{skipped} cell(s) were skipped because they are not numbers.")
     if output:

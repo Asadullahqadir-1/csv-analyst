@@ -104,3 +104,9 @@ def test_columns_are_described_without_the_model(tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().out.splitlines() == [
         "city: 3 of 3 filled in, 2 different values, such as Lahore, Karachi",
         "amount: 2 of 3 filled in, numbers from 5 to 1,000", "note: 0 of 3 filled in, empty"]
+
+
+def test_bars_are_in_proportion():
+    assert analyst.bars([("Lahore", 200), ("Swat", 100.5), ("Loss", -5)], width=4) == [
+        "Lahore  ████ 200", "Swat    ██ 100.50", "Loss     -5"]
+    assert analyst.bars([("a", 0)]) == ["a   0"] and analyst.bars([]) == []
