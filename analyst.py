@@ -47,6 +47,13 @@ def number(text: str) -> float | None:
 
 
 def load(path) -> list[dict]:
+    try:
+        return read_rows(path)
+    except UnicodeDecodeError:
+        raise ValueError(f"{path} is not saved as UTF-8. In Excel, choose Save As, then 'CSV UTF-8'.") from None
+
+
+def read_rows(path) -> list[dict]:
     with open(path, newline="", encoding="utf-8-sig") as f:
         heading = f.readline()
         # Excel uses semicolons in many countries, and tabs are common too

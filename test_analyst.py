@@ -71,3 +71,9 @@ def test_reads_numbers_the_way_people_write_them(text, value):
 def test_other_separators_work(tmp_path, text):
     (tmp_path / "s.csv").write_text(text, encoding="utf-8")
     assert load(tmp_path / "s.csv") == [{"city": "Lahore", "amount": "1,000"}]
+
+
+def test_an_older_file_format_gets_clear_advice(tmp_path):
+    (tmp_path / "s.csv").write_bytes("city,amount\nK\u00f6ln,5\n".encode("cp1252"))
+    with pytest.raises(ValueError, match="CSV UTF-8"):
+        load(tmp_path / "s.csv")
