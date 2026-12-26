@@ -65,3 +65,9 @@ def test_result_can_be_saved_but_never_replaces_a_file(tmp_path, monkeypatch, ca
     ("", None), ("n/a", None), ("nan", None), ("inf", None), ("Rs", None), ("12 boxes", None), ("2026-01-05", None)])
 def test_reads_numbers_the_way_people_write_them(text, value):
     assert number(text) == value
+
+
+@pytest.mark.parametrize("text", ["city;amount\nLahore;1,000\n", "city\tamount\nLahore\t1,000\n", "\ufeffcity,amount\nLahore,\"1,000\"\n"])
+def test_other_separators_work(tmp_path, text):
+    (tmp_path / "s.csv").write_text(text, encoding="utf-8")
+    assert load(tmp_path / "s.csv") == [{"city": "Lahore", "amount": "1,000"}]

@@ -48,7 +48,11 @@ def number(text: str) -> float | None:
 
 def load(path) -> list[dict]:
     with open(path, newline="", encoding="utf-8-sig") as f:
-        rows = [{k: (v or "").strip() for k, v in row.items() if k} for row in csv.DictReader(f)]
+        heading = f.readline()
+        # Excel uses semicolons in many countries, and tabs are common too
+        separator = max(",;\t|", key=heading.count)
+        f.seek(0)
+        rows = [{k: (v or "").strip() for k, v in row.items() if k} for row in csv.DictReader(f, delimiter=separator)]
     if not rows:
         raise ValueError("That file has no rows.")
     return rows
