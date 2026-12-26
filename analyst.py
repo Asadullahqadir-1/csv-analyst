@@ -14,7 +14,7 @@ from llm import ask_json, run_cli
 
 class Filter(BaseModel):
     column: str
-    test: Literal["equals", "not_equals", "contains", "greater", "less"]
+    test: Literal["equals", "not_equals", "contains", "greater", "less", "at_least", "at_most"]
     value: str
 
 
@@ -67,11 +67,13 @@ def read_rows(path) -> list[dict]:
 
 def passes(row: dict, f: Filter) -> bool:
     cell, value = row[f.column], f.value
-    if f.test in ("greater", "less"):
+    if f.test in ("greater", "less", "at_least", "at_most"):
         a, b = number(cell), number(value)
         if b is None:
             a, b = cell or None, value  # compares dates written as 2026-01-31
-        return a is not None and (a > b if f.test == "greater" else a < b)
+        if a is None:
+            return False
+        return {"greater": a > b, "less": a < b, "at_least": a >= b, "at_most": a <= b}[f.test]
     a, b = cell.lower(), value.lower()
     return {"equals": a == b, "not_equals": a != b, "contains": b in a}[f.test]
 
@@ -104,7 +106,8 @@ def run(plan: Plan, rows: list[dict]) -> tuple[list[tuple[str, float]], int]:
 def make_plan(question: str, rows: list[dict]) -> Plan:
     example = lambda column: next((r[column] for r in rows if r[column]), "(empty)")
     examples = "\n".join(f"{c}: {example(c)}" for c in rows[0])
-    return ask_json("Turn the question into a plan. Use the column names exactly as written.\n"
+    return ask_json("Turn the question into a plan. Use the column names exactly as written. "
+                    "'More than 5' is greater, and '5 or more' is at_least.\n"
                     "Columns, each with an example value:\n" + examples, question, Plan)
 
 

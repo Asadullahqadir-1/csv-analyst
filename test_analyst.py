@@ -77,3 +77,11 @@ def test_an_older_file_format_gets_clear_advice(tmp_path):
     (tmp_path / "s.csv").write_bytes("city,amount\nK\u00f6ln,5\n".encode("cp1252"))
     with pytest.raises(ValueError, match="CSV UTF-8"):
         load(tmp_path / "s.csv")
+
+
+def test_at_least_and_at_most_include_the_number_itself(rows):
+    def days(test, value):
+        plan = Plan(calculate="count", filters=[Filter(column="amount", test=test, value=value)])
+        return sum(count for _, count in run(plan, rows)[0])
+    assert (days("greater", "1000"), days("at_least", "1000")) == (1, 2)
+    assert (days("less", "1000"), days("at_most", "1000")) == (1, 2)
