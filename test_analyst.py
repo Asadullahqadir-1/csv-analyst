@@ -94,3 +94,13 @@ def test_dates_can_be_grouped_by_month_or_year(rows):
     assert "for each day (by month)" in analyst.describe(plan)
     by_city = Plan(calculate="count", group_by="city", period="year")
     assert dict(run(by_city, rows)[0]) == {"Lahore": 2, "Karachi": 2}  # not a date, so left as it is
+
+
+def test_columns_are_described_without_the_model(tmp_path, monkeypatch, capsys):
+    (tmp_path / "s.csv").write_text('city,amount,note\nLahore,"1,000",\nLahore,5,\nKarachi,,\n', encoding="utf-8")
+    monkeypatch.setattr(analyst, "ask_json", lambda *a, **k: pytest.fail("the model should not be called"))
+    monkeypatch.setattr(sys, "argv", ["analyst.py", str(tmp_path / "s.csv"), "--columns"])
+    analyst.main()
+    assert capsys.readouterr().out.splitlines() == [
+        "city: 3 of 3 filled in, 2 different values, such as Lahore, Karachi",
+        "amount: 2 of 3 filled in, numbers from 5 to 1,000", "note: 0 of 3 filled in, empty"]

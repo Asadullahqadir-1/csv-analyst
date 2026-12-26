@@ -16,6 +16,7 @@ pip install -r requirements.txt
 ## Use it
 
 ```
+python analyst.py sales.csv --columns
 python analyst.py sales.csv "Average amount by city, highest first"
 ```
 

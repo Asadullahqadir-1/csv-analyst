@@ -1,9 +1,10 @@
-"""Usage: python analyst.py sales.csv "Average order value by city, highest first" [--save result.csv]"""
+"""Usage: python analyst.py sales.csv "Average order value by city, highest first" [--save result.csv]
+       python analyst.py sales.csv --columns       lists the columns and what is in them"""
 import csv
 import re
 import statistics
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Literal
 
@@ -133,8 +134,26 @@ def save(path: Path, plan: Plan, results: list[tuple[str, float]]) -> None:
         writer.writerows(results)
 
 
+def columns(rows: list[dict]) -> list[str]:
+    """One line for each column: how much is filled in, and its range or most common values. Needs no model."""
+    lines = []
+    for name in rows[0]:
+        cells = [row[name] for row in rows if row.get(name)]
+        numbers = [n for n in map(number, cells) if n is not None]
+        if cells and len(numbers) == len(cells):
+            about = f"numbers from {min(numbers):,g} to {max(numbers):,g}"
+        else:
+            common = Counter(cells).most_common(3)
+            about = f"{len(set(cells))} different values, such as " + ", ".join(value for value, _ in common) if cells else "empty"
+        lines.append(f"{name}: {len(cells)} of {len(rows)} filled in, {about}")
+    return lines
+
+
 def main():
     args = sys.argv[1:]
+    if len(args) == 2 and args[1] == "--columns":
+        print("\n".join(columns(load(Path(args[0])))))
+        return
     if len(args) not in (2, 4) or (len(args) == 4 and args[2] != "--save"):
         sys.exit(__doc__)
     output = Path(args[3]) if len(args) == 4 else None
