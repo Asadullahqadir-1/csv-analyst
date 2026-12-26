@@ -1,4 +1,5 @@
 """Usage: python analyst.py sales.csv "Average order value by city, highest first" [--save result.csv] [--bars]
+       python analyst.py sales.csv --problems      lists repeated rows, gaps and odd values
        python analyst.py sales.csv --columns       lists the columns and what is in them"""
 import csv
 import re
@@ -149,6 +150,29 @@ def columns(rows: list[dict]) -> list[str]:
     return lines
 
 
+def problems(rows: list[dict]) -> list[str]:
+    """Common mistakes that make an answer wrong. Line numbers match the file if no cell contains a line break."""
+    found, seen = [], {}
+    for line, row in enumerate(rows, 2):
+        key = tuple(row.values())
+        if key in seen:
+            found.append(f"line {line} repeats line {seen[key]}")
+        seen.setdefault(key, line)
+    for name in rows[0]:
+        cells = [(line, row.get(name, "")) for line, row in enumerate(rows, 2)]
+        filled = [(line, cell) for line, cell in cells if cell]
+        if filled and len(filled) < len(cells):
+            found.append(f"{name}: {len(cells) - len(filled)} empty, first on line {next(line for line, cell in cells if not cell)}")
+        odd = [(line, cell) for line, cell in filled if number(cell) is None]
+        if 0 < len(odd) <= len(filled) * 0.2:  # mostly numbers, so the others are probably mistakes
+            found.append(f"{name}: not a number on " + ", ".join(f"line {line} ({cell})" for line, cell in odd[:5]))
+        spellings = defaultdict(set)
+        for _, cell in filled:
+            spellings[" ".join(cell.lower().split())].add(cell)
+        found += [f"{name}: written in different ways: {', '.join(sorted(ways))}" for ways in spellings.values() if len(ways) > 1]
+    return found
+
+
 def bars(results: list[tuple[str, float]], width: int = 30) -> list[str]:
     """A small bar chart in plain text. Negative values get no bar, because their size would mislead."""
     longest = max((len(name) for name, _ in results), default=0)
@@ -161,6 +185,9 @@ def main():
     args = sys.argv[1:]
     chart = "--bars" in args
     args = [a for a in args if a != "--bars"]
+    if len(args) == 2 and args[1] == "--problems":
+        print("\n".join(problems(load(Path(args[0])))) or "No problems found.")
+        return
     if len(args) == 2 and args[1] == "--columns":
         print("\n".join(columns(load(Path(args[0])))))
         return

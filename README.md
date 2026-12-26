@@ -18,6 +18,7 @@ pip install -r requirements.txt
 ```
 python analyst.py example/sales.csv "Total amount by city, highest first" --bars
 python analyst.py sales.csv --columns
+python analyst.py sales.csv --problems
 python analyst.py sales.csv "Average amount by city, highest first"
 ```
 
