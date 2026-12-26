@@ -85,3 +85,12 @@ def test_at_least_and_at_most_include_the_number_itself(rows):
         return sum(count for _, count in run(plan, rows)[0])
     assert (days("greater", "1000"), days("at_least", "1000")) == (1, 2)
     assert (days("less", "1000"), days("at_most", "1000")) == (1, 2)
+
+
+def test_dates_can_be_grouped_by_month_or_year(rows):
+    plan = Plan(calculate="sum", column="amount", group_by="day", period="month")
+    assert run(plan, rows)[0] == [("2026-01", 1500), ("2026-02", 2000)]
+    assert run(plan.model_copy(update={"period": "year"}), rows)[0] == [("2026", 3500)]
+    assert "for each day (by month)" in analyst.describe(plan)
+    by_city = Plan(calculate="count", group_by="city", period="year")
+    assert dict(run(by_city, rows)[0]) == {"Lahore": 2, "Karachi": 2}  # not a date, so left as it is
