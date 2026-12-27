@@ -151,3 +151,11 @@ def test_empty_and_filled_cells():
     plan = lambda test: Plan(calculate="count", filters=[Filter(column="phone", test=test)])
     assert run(plan("empty"), data)[0] == [("all rows", 1)] and run(plan("filled"), data)[0] == [("all rows", 2)]
     assert analyst.describe(plan("empty")) == "count of rows, where phone empty"
+
+
+def test_share_of_the_total():
+    plan = Plan(calculate="sum", column="n", group_by="c")
+    assert analyst.shares(plan, [("a", 30.0), ("b", 10.0)]) == ["a: 75.0%", "b: 25.0%"]
+    for wrong, results in ((Plan(calculate="average", column="n"), [("a", 1.0)]), (plan, [("a", 5.0), ("b", -1.0)]), (plan, [("a", 0.0)])):
+        with pytest.raises(ValueError, match="only for counts and sums"):
+            analyst.shares(wrong, results)

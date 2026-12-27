@@ -1,4 +1,4 @@
-"""Usage: python analyst.py sales.csv "Average order value by city, highest first" [--save result.csv] [--bars]
+"""Usage: python analyst.py sales.csv "Average order value by city, highest first" [--save result.csv] [--bars] [--share]
        python analyst.py sales.csv --problems      lists repeated rows, gaps and odd values
        python analyst.py sales.csv --columns       lists the columns and what is in them"""
 import csv
@@ -179,6 +179,14 @@ def problems(rows: list[dict]) -> list[str]:
     return found
 
 
+def shares(plan: Plan, results: list[tuple[str, float]]) -> list[str]:
+    """Each group as a percentage of all groups shown. Makes sense only for amounts that can be added up."""
+    total = sum(value for _, value in results)
+    if plan.calculate not in ("count", "sum") or total <= 0 or min(v for _, v in results) < 0:
+        raise ValueError("--share works only for counts and sums without negative results.")
+    return [f"{name}: {100 * value / total:.1f}%" for name, value in results]
+
+
 def bars(results: list[tuple[str, float]], width: int = 30) -> list[str]:
     """A small bar chart in plain text. Negative values get no bar, because their size would mislead."""
     longest = max((len(name) for name, _ in results), default=0)
@@ -190,7 +198,8 @@ def bars(results: list[tuple[str, float]], width: int = 30) -> list[str]:
 def main():
     args = sys.argv[1:]
     chart = "--bars" in args
-    args = [a for a in args if a != "--bars"]
+    share = "--share" in args
+    args = [a for a in args if a not in ("--bars", "--share")]
     if len(args) == 2 and args[1] == "--problems":
         print("\n".join(problems(load(Path(args[0])))) or "No problems found.")
         return
@@ -206,7 +215,9 @@ def main():
     plan = make_plan(args[1], rows)
     results, skipped = run(plan, rows)
     print(f"Calculated: {describe(plan)}\n")
-    if chart and results:
+    if share and results:
+        print("\n".join(shares(plan, results)))
+    elif chart and results:
         print("\n".join(bars(results)))
     else:
         for name, value in results or [("no matching rows", 0)]:

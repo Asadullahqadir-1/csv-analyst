@@ -31,6 +31,8 @@ Multan     █████████████████████ 35,98
 Islamabad  ███████████████████ 33,490
 ```
 
+Add `--share` to see each group as a percentage of the groups shown.
+
 Add `--save result.csv` to keep the result as a new CSV file. It never replaces an existing file.
 
 Questions such as "total amount by month", or by quarter or year, work when dates are written like `2026-01-31`.
