@@ -129,3 +129,12 @@ def test_different_values_are_counted(rows):
     assert run(Plan(calculate="distinct", column="city"), rows) == ([("all rows", 2)], 0)
     mixed = [{"city": c} for c in ("Lahore", "lahore ", "", "Karachi")]
     assert run(Plan(calculate="distinct", column="city"), mixed) == ([("all rows", 2)], 1)
+
+
+def test_the_reason_for_skipping_is_right(tmp_path, monkeypatch, capsys):
+    (tmp_path / "s.csv").write_text("city,n\nLahore,1\n,2\n", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["analyst.py", str(tmp_path / "s.csv"), "how many cities"])
+    for how, reason in (("distinct", "are empty"), ("sum", "not numbers")):
+        monkeypatch.setattr(analyst, "make_plan", lambda *a: Plan(calculate=how, column="city"))
+        analyst.main()
+        assert f"skipped because they {reason}" in capsys.readouterr().out.replace("are not", "not")

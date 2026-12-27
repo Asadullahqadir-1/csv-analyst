@@ -209,7 +209,7 @@ def main():
         for name, value in results or [("no matching rows", 0)]:
             print(f"{name}: {value:,.2f}".removesuffix(".00"))
     if skipped:
-        print(f"\n{skipped} cell(s) were skipped because they are not numbers.")
+        print(f"\n{skipped} cell(s) were skipped because they are {'empty' if plan.calculate == 'distinct' else 'not numbers'}.")
     if output:
         save(output, plan, results)
         print(f"\nSaved to {output}")
