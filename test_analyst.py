@@ -138,3 +138,9 @@ def test_the_reason_for_skipping_is_right(tmp_path, monkeypatch, capsys):
         monkeypatch.setattr(analyst, "make_plan", lambda *a: Plan(calculate=how, column="city"))
         analyst.main()
         assert f"skipped because they {reason}" in capsys.readouterr().out.replace("are not", "not")
+
+
+def test_dates_are_grouped_by_quarter():
+    data = [{"day": d, "n": "1"} for d in ("2026-01-31", "2026-03-31", "2026-04-01", "2026-12-31", "soon")]
+    assert run(Plan(calculate="count", group_by="day", period="quarter"), data)[0] == [
+        ("2026-Q1", 2), ("2026-Q2", 1), ("2026-Q4", 1), ("soon", 1)]

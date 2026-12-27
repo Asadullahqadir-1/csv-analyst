@@ -23,7 +23,7 @@ class Filter(BaseModel):
 class Plan(BaseModel):
     filters: list[Filter] = []
     group_by: str | None = None
-    period: Literal["day", "month", "year"] = "day"  # shortens dates when grouping by a date column
+    period: Literal["day", "month", "quarter", "year"] = "day"  # shortens dates when grouping by a date column
     calculate: Literal["count", "distinct", "sum", "average", "median", "min", "max"]
     column: str | None = None
     order: Literal["highest", "lowest", "none"] = "none"
@@ -95,7 +95,8 @@ def run(plan: Plan, rows: list[dict]) -> tuple[list[tuple[str, float]], int]:
             continue
         key = row[plan.group_by] or "(empty)" if plan.group_by else "all rows"
         if plan.group_by and plan.period != "day" and re.match(r"\d{4}-\d{2}-\d{2}(?!\d)", key):
-            key = key[:7] if plan.period == "month" else key[:4]
+            quarter = f"{key[:4]}-Q{(int(key[5:7]) + 2) // 3}"
+            key = {"month": key[:7], "quarter": quarter, "year": key[:4]}[plan.period]
         if plan.calculate == "distinct":
             value = " ".join(row[plan.column].lower().split()) or None  # "Lahore" and "lahore " are one city
         else:
