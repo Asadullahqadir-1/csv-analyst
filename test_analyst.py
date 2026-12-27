@@ -123,3 +123,9 @@ def test_problems_in_the_data_are_listed():
     assert analyst.problems(rows) == ["line 8 repeats line 2", "city: written in different ways: LAHORE, Lahore",
                                       "amount: 1 empty, first on line 7", "amount: not a number on line 6 (n/a)"]
     assert analyst.problems([{"a": "x"}, {"a": "y"}]) == []
+
+
+def test_different_values_are_counted(rows):
+    assert run(Plan(calculate="distinct", column="city"), rows) == ([("all rows", 2)], 0)
+    mixed = [{"city": c} for c in ("Lahore", "lahore ", "", "Karachi")]
+    assert run(Plan(calculate="distinct", column="city"), mixed) == ([("all rows", 2)], 1)

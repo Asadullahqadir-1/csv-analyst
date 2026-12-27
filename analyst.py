@@ -24,7 +24,7 @@ class Plan(BaseModel):
     filters: list[Filter] = []
     group_by: str | None = None
     period: Literal["day", "month", "year"] = "day"  # shortens dates when grouping by a date column
-    calculate: Literal["count", "sum", "average", "median", "min", "max"]
+    calculate: Literal["count", "distinct", "sum", "average", "median", "min", "max"]
     column: str | None = None
     order: Literal["highest", "lowest", "none"] = "none"
     limit: int | None = None
@@ -96,12 +96,15 @@ def run(plan: Plan, rows: list[dict]) -> tuple[list[tuple[str, float]], int]:
         key = row[plan.group_by] or "(empty)" if plan.group_by else "all rows"
         if plan.group_by and plan.period != "day" and re.match(r"\d{4}-\d{2}-\d{2}(?!\d)", key):
             key = key[:7] if plan.period == "month" else key[:4]
-        value = 1 if plan.calculate == "count" else number(row[plan.column])
+        if plan.calculate == "distinct":
+            value = " ".join(row[plan.column].lower().split()) or None  # "Lahore" and "lahore " are one city
+        else:
+            value = 1 if plan.calculate == "count" else number(row[plan.column])
         if value is None:
             skipped += 1
         else:
             groups[key].append(value)
-    how = {"count": len, "sum": sum, "average": statistics.fmean, "median": statistics.median, "min": min, "max": max}
+    how = {"count": len, "distinct": lambda values: len(set(values)), "sum": sum, "average": statistics.fmean, "median": statistics.median, "min": min, "max": max}
     results = [(k, how[plan.calculate](v)) for k, v in groups.items()]
     if plan.order != "none":
         results.sort(key=lambda r: r[1], reverse=plan.order == "highest")
@@ -112,7 +115,7 @@ def make_plan(question: str, rows: list[dict]) -> Plan:
     example = lambda column: next((r[column] for r in rows if r[column]), "(empty)")
     examples = "\n".join(f"{c}: {example(c)}" for c in rows[0])
     return ask_json("Turn the question into a plan. Use the column names exactly as written. "
-                    "'More than 5' is greater, and '5 or more' is at_least. "
+                    "'How many different' is distinct. 'More than 5' is greater, and '5 or more' is at_least. "
                     "For 'by month' or 'each year', group by the date column and set period.\n"
                     "Columns, each with an example value:\n" + examples, question, Plan)
 
