@@ -1,4 +1,6 @@
 """Usage: python analyst.py sales.csv "Average order value by city, highest first" [--save result.csv] [--bars] [--share]
+       python analyst.py sales.csv "..." --keep plan.json      keeps the plan
+       python analyst.py new-sales.csv --again plan.json       runs it again; needs no model
        python analyst.py sales.csv --problems      lists repeated rows, gaps and odd values
        python analyst.py sales.csv --columns       lists the columns and what is in them"""
 import csv
@@ -9,7 +11,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from llm import ask_json, run_cli
 
@@ -123,6 +125,13 @@ def make_plan(question: str, rows: list[dict]) -> Plan:
                     "Columns, each with an example value:\n" + examples, question, Plan)
 
 
+def read_plan(path: Path) -> Plan:
+    try:
+        return Plan.model_validate_json(path.read_text(encoding="utf-8"))
+    except ValidationError:
+        raise ValueError(f"{path} was not written by --keep.") from None
+
+
 def describe(plan: Plan) -> str:
     text = plan.calculate + (f" of {plan.column}" if plan.column else " of rows")
     text += f", for each {plan.group_by}" if plan.group_by else ""
@@ -206,13 +215,20 @@ def main():
     if len(args) == 2 and args[1] == "--columns":
         print("\n".join(columns(load(Path(args[0])))))
         return
+    keep = again = None
+    if len(args) > 3 and args[-2] == "--keep":
+        args, keep = args[:-2], Path(args[-1])
+        if keep.exists():
+            raise ValueError(f"{keep} already exists. Choose another name.")
+    if len(args) in (3, 5) and args[1] == "--again":
+        again = read_plan(Path(args.pop(2)))
     if len(args) not in (2, 4) or (len(args) == 4 and args[2] != "--save"):
         sys.exit(__doc__)
     output = Path(args[3]) if len(args) == 4 else None
     if output and output.exists():
         sys.exit(f"{output} already exists. Choose another name.")
     rows = load(Path(args[0]))
-    plan = make_plan(args[1], rows)
+    plan = again or make_plan(args[1], rows)
     results, skipped = run(plan, rows)
     print(f"Calculated: {describe(plan)}\n")
     if share and results:
@@ -224,6 +240,9 @@ def main():
             print(f"{name}: {value:,.2f}".removesuffix(".00"))
     if skipped:
         print(f"\n{skipped} cell(s) were skipped because they are {'empty' if plan.calculate == 'distinct' else 'not numbers'}.")
+    if keep:
+        keep.write_text(plan.model_dump_json(indent=2), encoding="utf-8")
+        print(f"\nKept the plan in {keep}")
     if output:
         save(output, plan, results)
         print(f"\nSaved to {output}")

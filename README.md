@@ -37,6 +37,14 @@ Add `--save result.csv` to keep the result as a new CSV file. It never replaces 
 
 Questions such as "total amount by month", or by quarter or year, work when dates are written like `2026-01-31`.
 
+For a report you make every month, keep the plan and run it on each new file. The second command needs
+no model and always calculates the same thing:
+
+```
+python analyst.py january.csv "Total amount by city" --keep plan.json
+python analyst.py february.csv --again plan.json
+```
+
 ## How it works
 
 1. The model sees column names with one example value each, not the whole file.

@@ -159,3 +159,19 @@ def test_share_of_the_total():
     for wrong, results in ((Plan(calculate="average", column="n"), [("a", 1.0)]), (plan, [("a", 5.0), ("b", -1.0)]), (plan, [("a", 0.0)])):
         with pytest.raises(ValueError, match="only for counts and sums"):
             analyst.shares(wrong, results)
+
+
+def test_a_kept_plan_runs_again_without_the_model(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "jan.csv").write_text("city,n\nLahore,1\n", encoding="utf-8")
+    (tmp_path / "feb.csv").write_text("city,n\nLahore,7\nMultan,2\n", encoding="utf-8")
+    monkeypatch.setattr(analyst, "make_plan", lambda *a: Plan(calculate="sum", column="n", group_by="city"))
+    monkeypatch.setattr(sys, "argv", ["analyst.py", "jan.csv", "total by city", "--keep", "plan.json"])
+    analyst.main()
+    monkeypatch.setattr(analyst, "make_plan", lambda *a: pytest.fail("the model should not be called"))
+    monkeypatch.setattr(sys, "argv", ["analyst.py", "feb.csv", "--again", "plan.json", "--save", "out.csv"])
+    analyst.main()
+    assert "Lahore: 7\nMultan: 2" in capsys.readouterr().out and (tmp_path / "out.csv").exists()
+    (tmp_path / "plan.json").write_text("{}")
+    with pytest.raises(ValueError, match="not written by --keep"):
+        analyst.read_plan(tmp_path / "plan.json")
