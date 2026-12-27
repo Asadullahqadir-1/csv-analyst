@@ -16,8 +16,8 @@ from llm import ask_json, run_cli
 
 class Filter(BaseModel):
     column: str
-    test: Literal["equals", "not_equals", "contains", "greater", "less", "at_least", "at_most"]
-    value: str
+    test: Literal["equals", "not_equals", "contains", "greater", "less", "at_least", "at_most", "empty", "filled"]
+    value: str = ""
 
 
 class Plan(BaseModel):
@@ -70,6 +70,8 @@ def read_rows(path) -> list[dict]:
 
 def passes(row: dict, f: Filter) -> bool:
     cell, value = row[f.column], f.value
+    if f.test in ("empty", "filled"):
+        return bool(cell) == (f.test == "filled")
     if f.test in ("greater", "less", "at_least", "at_most"):
         a, b = number(cell), number(value)
         if b is None:
@@ -125,7 +127,7 @@ def describe(plan: Plan) -> str:
     text = plan.calculate + (f" of {plan.column}" if plan.column else " of rows")
     text += f", for each {plan.group_by}" if plan.group_by else ""
     text += f" (by {plan.period})" if plan.group_by and plan.period != "day" else ""
-    text += "".join(f", where {f.column} {f.test.replace('_', ' ')} {f.value}" for f in plan.filters)
+    text += "".join(f", where {f.column} {f.test.replace('_', ' ')} {f.value}".rstrip() for f in plan.filters)
     return text + (f", {plan.order} first" if plan.order != "none" else "")
 
 

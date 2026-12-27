@@ -144,3 +144,10 @@ def test_dates_are_grouped_by_quarter():
     data = [{"day": d, "n": "1"} for d in ("2026-01-31", "2026-03-31", "2026-04-01", "2026-12-31", "soon")]
     assert run(Plan(calculate="count", group_by="day", period="quarter"), data)[0] == [
         ("2026-Q1", 2), ("2026-Q2", 1), ("2026-Q4", 1), ("soon", 1)]
+
+
+def test_empty_and_filled_cells():
+    data = [{"phone": p} for p in ("0300", "", "0301")]
+    plan = lambda test: Plan(calculate="count", filters=[Filter(column="phone", test=test)])
+    assert run(plan("empty"), data)[0] == [("all rows", 1)] and run(plan("filled"), data)[0] == [("all rows", 2)]
+    assert analyst.describe(plan("empty")) == "count of rows, where phone empty"
