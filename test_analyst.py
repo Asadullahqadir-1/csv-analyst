@@ -191,3 +191,8 @@ def test_equal_numbers_may_be_written_differently():
     same = lambda cell, value, test="equals": analyst.passes({"x": cell}, Filter(column="x", test=test, value=value))
     assert same("1,200.00", "1200") and same("Rs 500", "500") and not same("1,200", "1200", "not_equals")
     assert not same("007", "7") and not same("", "0")
+
+
+def test_spelling_with_other_capitals_is_the_same_group():
+    rows = [{"city": "Lahore"}, {"city": "lahore"}, {"city": "LAHORE"}, {"city": "Multan"}]
+    assert run(Plan(calculate="count", group_by="city"), rows)[0] == [("Lahore", 3), ("Multan", 1)]

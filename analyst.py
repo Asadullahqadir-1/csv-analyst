@@ -99,7 +99,7 @@ def run(plan: Plan, rows: list[dict]) -> tuple[list[tuple[str, float]], int]:
             raise ValueError(f"There is no column called '{name}'. Columns: {', '.join(rows[0])}")
     if plan.calculate != "count" and plan.column is None:
         raise ValueError("The plan does not say which column to calculate.")
-    groups, skipped = defaultdict(list), 0
+    groups, skipped, names = defaultdict(list), 0, {}
     for row in rows:
         if not all(passes(row, f) for f in plan.filters):
             continue
@@ -107,6 +107,7 @@ def run(plan: Plan, rows: list[dict]) -> tuple[list[tuple[str, float]], int]:
         if plan.group_by and plan.period != "day" and re.match(r"\d{4}-\d{2}-\d{2}(?!\d)", key):
             quarter = f"{key[:4]}-Q{(int(key[5:7]) + 2) // 3}"
             key = {"month": key[:7], "quarter": quarter, "year": key[:4]}[plan.period]
+        key = names.setdefault(" ".join(key.lower().split()), key)  # "Lahore" and "lahore" are one city
         if plan.calculate == "distinct":
             value = " ".join(row[plan.column].lower().split()) or None  # "Lahore" and "lahore " are one city
         else:
