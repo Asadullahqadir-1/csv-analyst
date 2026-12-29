@@ -8,6 +8,7 @@ import re
 import statistics
 import sys
 from collections import Counter, defaultdict
+from datetime import date
 from pathlib import Path
 from typing import Literal
 
@@ -25,7 +26,7 @@ class Filter(BaseModel):
 class Plan(BaseModel):
     filters: list[Filter] = []
     group_by: str | None = None
-    period: Literal["day", "month", "quarter", "year"] = "day"  # shortens dates when grouping by a date column
+    period: Literal["day", "week", "month", "quarter", "year"] = "day"  # shortens dates when grouping by a date column
     calculate: Literal["count", "distinct", "sum", "average", "median", "min", "max"]
     column: str | None = None
     order: Literal["highest", "lowest", "none"] = "none"
@@ -91,6 +92,18 @@ def passes(row: dict, f: Filter) -> bool:
     return {"equals": a == b, "not_equals": a != b, "contains": value.lower() in cell.lower()}[f.test]
 
 
+def shorten(day: str, period: str) -> str:
+    """The week, month, quarter or year of a date such as 2026-01-31. Weeks start on Monday, as in ISO 8601."""
+    if period == "week":
+        try:
+            year, week, _ = date.fromisoformat(day[:10]).isocalendar()
+        except ValueError:
+            return day  # looks like a date, but there is no such day
+        return f"{year}-W{week:02}"
+    quarter = f"{day[:4]}-Q{(int(day[5:7]) + 2) // 3}"
+    return {"month": day[:7], "quarter": quarter, "year": day[:4]}[period]
+
+
 def run(plan: Plan, rows: list[dict]) -> tuple[list[tuple[str, float]], int]:
     """Carry out the plan. Returns the results and how many cells were skipped for not being numbers."""
     columns = set(rows[0])
@@ -105,8 +118,7 @@ def run(plan: Plan, rows: list[dict]) -> tuple[list[tuple[str, float]], int]:
             continue
         key = row[plan.group_by] or "(empty)" if plan.group_by else "all rows"
         if plan.group_by and plan.period != "day" and re.match(r"\d{4}-\d{2}-\d{2}(?!\d)", key):
-            quarter = f"{key[:4]}-Q{(int(key[5:7]) + 2) // 3}"
-            key = {"month": key[:7], "quarter": quarter, "year": key[:4]}[plan.period]
+            key = shorten(key, plan.period)
         key = names.setdefault(" ".join(key.lower().split()), key)  # "Lahore" and "lahore" are one city
         if plan.calculate == "distinct":
             value = " ".join(row[plan.column].lower().split()) or None  # "Lahore" and "lahore " are one city
@@ -128,7 +140,7 @@ def make_plan(question: str, rows: list[dict]) -> Plan:
     examples = "\n".join(f"{c}: {example(c)}" for c in rows[0])
     return ask_json("Turn the question into a plan. Use the column names exactly as written. "
                     "'How many different' is distinct. 'More than 5' is greater, and '5 or more' is at_least. "
-                    "For 'by month' or 'each year', group by the date column and set period.\n"
+                    "For 'by week', 'by month' or 'each year', group by the date column and set period.\n"
                     "Columns, each with an example value:\n" + examples, question, Plan)
 
 

@@ -196,3 +196,9 @@ def test_equal_numbers_may_be_written_differently():
 def test_spelling_with_other_capitals_is_the_same_group():
     rows = [{"city": "Lahore"}, {"city": "lahore"}, {"city": "LAHORE"}, {"city": "Multan"}]
     assert run(Plan(calculate="count", group_by="city"), rows)[0] == [("Lahore", 3), ("Multan", 1)]
+
+
+def test_weeks():
+    days = [{"day": d} for d in ("2026-01-05", "2026-01-11", "2026-01-12", "2027-01-01", "2026-02-31")]
+    assert run(Plan(calculate="count", group_by="day", period="week"), days)[0] == [
+        ("2026-W02", 2), ("2026-W03", 1), ("2026-W53", 1), ("2026-02-31", 1)]
