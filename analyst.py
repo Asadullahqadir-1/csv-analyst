@@ -150,7 +150,8 @@ def save(path: Path, plan: Plan, results: list[tuple[str, float]]) -> None:
     with path.open("x", newline="", encoding="utf-8-sig") as file:
         writer = csv.writer(file)
         writer.writerow([plan.group_by or "group", value_title])
-        writer.writerows(results)
+        # A spreadsheet would run text that starts like a formula, so a quote mark is put in front
+        writer.writerows([f"'{name}" if name[:1] in ("=", "+", "-", "@") else name, value] for name, value in results)
 
 
 def columns(rows: list[dict]) -> list[str]:
