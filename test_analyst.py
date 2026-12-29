@@ -175,3 +175,8 @@ def test_a_kept_plan_runs_again_without_the_model(tmp_path, monkeypatch, capsys)
     (tmp_path / "plan.json").write_text("{}")
     with pytest.raises(ValueError, match="not written by --keep"):
         analyst.read_plan(tmp_path / "plan.json")
+
+
+def test_decimal_commas():
+    assert [number(t) for t in ("12,50", "1.200,50", "-3,5", "€ 9,99")] == [12.5, 1200.5, -3.5, 9.99]
+    assert [number(t) for t in ("1,200", "1,00,000", "1,200.50")] == [1200, 100000, 1200.5]

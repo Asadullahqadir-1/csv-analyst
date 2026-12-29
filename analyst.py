@@ -42,6 +42,9 @@ def number(text: str) -> float | None:
     if minus:
         text = text[1:-1]
     text = re.sub(rf"^([+-]?)\s*{MONEY}\s*|\s*(?:{MONEY}|%)$", r"\1", text, flags=re.IGNORECASE)
+    # Many countries write 1.200,50 for 1200.5. A comma before three digits, as in 1,200, still separates thousands.
+    if re.fullmatch(r"[+-]?(?:\d+,\d{1,2}|\d{1,3}(?:\.\d{3})+,\d+)", text):
+        text = text.replace(".", "").replace(",", ".")
     try:
         value = float(text.replace(",", ""))
     except ValueError:
