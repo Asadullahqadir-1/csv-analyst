@@ -85,7 +85,10 @@ def passes(row: dict, f: Filter) -> bool:
             return False
         return {"greater": a > b, "less": a < b, "at_least": a >= b, "at_most": a <= b}[f.test]
     a, b = cell.lower(), value.lower()
-    return {"equals": a == b, "not_equals": a != b, "contains": b in a}[f.test]
+    # The same amount can be written in two ways, but a code such as 007 is not the number 7
+    if f.test != "contains" and None not in (number(a), number(b)) and not re.match(r"0\d", a) and not re.match(r"0\d", b):
+        a, b = number(a), number(b)
+    return {"equals": a == b, "not_equals": a != b, "contains": value.lower() in cell.lower()}[f.test]
 
 
 def run(plan: Plan, rows: list[dict]) -> tuple[list[tuple[str, float]], int]:

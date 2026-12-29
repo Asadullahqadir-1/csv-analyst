@@ -185,3 +185,9 @@ def test_decimal_commas():
 def test_formulas_are_disarmed_when_saving(tmp_path):
     analyst.save(tmp_path / "o.csv", Plan(calculate="count", group_by="c"), [("=1+1", 2), ("Lahore", 3)])
     assert (tmp_path / "o.csv").read_text(encoding="utf-8-sig").splitlines()[1:] == ["'=1+1,2", "Lahore,3"]
+
+
+def test_equal_numbers_may_be_written_differently():
+    same = lambda cell, value, test="equals": analyst.passes({"x": cell}, Filter(column="x", test=test, value=value))
+    assert same("1,200.00", "1200") and same("Rs 500", "500") and not same("1,200", "1200", "not_equals")
+    assert not same("007", "7") and not same("", "0")
